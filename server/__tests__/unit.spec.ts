@@ -10,6 +10,9 @@ import { downsample } from '../quotes/coingecko'
 import { GET as getCryptoHistory } from '../../api/crypto-history'
 import { ttlMs } from '../quotes/cache'
 import { DEFAULT_TICKERS, TICKER_PATTERN } from '../../shared/stock'
+import { sendMessagePayload } from '../telegram/bot'
+import { alertListMessage, escapeHtml, triggeredMessage } from '../telegram/messages'
+import { POST as telegramWebhook } from '../../api/telegram/webhook'
 
 describe('evaluate', () => {
   const above = { condition: 'above' as const, target: 100, triggered: false }
@@ -292,5 +295,63 @@ describe('fetchStock retries', () => {
     const quote = await fetchStock('VALE3', fetchMock as unknown as typeof fetch, 0)
     expect(quote.symbol).toBe('VALE3')
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('telegram messages', () => {
+  const alert = {
+    kind: 'crypto' as const,
+    symbol: 'bitcoin',
+    ticker: 'btc',
+    name: 'Bit<coin>',
+    condition: 'above' as const,
+    target: 500000,
+    currency: 'BRL',
+  }
+
+  it('escapes HTML and formats the triggered alert', () => {
+    expect(escapeHtml('a & <b>')).toBe('a &amp; &lt;b&gt;')
+    const msg = triggeredMessage(alert, 510000, { view: 'https://app.test/', unsubscribe: 'https://app.test/u' })
+    expect(msg.text).toContain('<b>Bit&lt;coin&gt; (BTC)</b> subiu para')
+    expect(msg.text).toContain(money(500000, 'BRL'))
+    expect(msg.buttons).toHaveLength(2)
+  })
+
+  it('drops non-https buttons, which Telegram rejects', () => {
+    const payload = sendMessagePayload(1, { text: 'x', buttons: [{ text: 'a', url: 'http://localhost:5173' }] })
+    expect(payload).not.toHaveProperty('reply_markup')
+    const ok = sendMessagePayload(1, { text: 'x', buttons: [{ text: 'a', url: 'https://app.test' }] })
+    expect(ok.reply_markup?.inline_keyboard[0]).toHaveLength(1)
+  })
+
+  it('lists alerts', () => {
+    expect(alertListMessage([]).text).toBe('Nenhum alerta ativo.')
+    expect(alertListMessage([alert]).text).toMatch(/• Bit&lt;coin&gt; \(BTC\): subir para/)
+  })
+})
+
+describe('telegram webhook auth', () => {
+  afterEach(() => {
+    delete process.env.TELEGRAM_WEBHOOK_SECRET
+  })
+
+  const update = (secret?: string) =>
+    new Request('http://t/api/telegram/webhook', {
+      method: 'POST',
+      headers: secret ? { 'x-telegram-bot-api-secret-token': secret } : {},
+      body: JSON.stringify({ message: { text: '/start', chat: { id: 1, type: 'group' } } }),
+    })
+
+  it('rejects requests without the configured secret', async () => {
+    expect((await telegramWebhook(update('x'))).status).toBe(401) // sem segredo configurado
+    process.env.TELEGRAM_WEBHOOK_SECRET = 'hook'
+    expect((await telegramWebhook(update())).status).toBe(401)
+    expect((await telegramWebhook(update('nope'))).status).toBe(401)
+  })
+
+  it('ignores group chats', async () => {
+    process.env.TELEGRAM_WEBHOOK_SECRET = 'hook'
+    const res = await telegramWebhook(update('hook'))
+    expect(await res.json()).toEqual({ ok: true })
   })
 })

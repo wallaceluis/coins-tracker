@@ -40,6 +40,14 @@ export default {
   removeAlert: 'Remover alerta',
   manageHowTo:
     'Para ver seus alertas, use o link "Gerenciar meus alertas" que vai em todo e-mail de alerta.',
+  telegramTitle: 'Receber no Telegram',
+  telegramText: 'Além do e-mail, os alertas chegam na hora como mensagem do nosso bot.',
+  telegramConnect: 'Conectar Telegram',
+  telegramConnecting: 'Abrindo…',
+  telegramLinked: 'Telegram conectado: os alertas também chegam por lá.',
+  telegramUnlink: 'Desconectar',
+  telegramError: 'Não foi possível gerar o link. Tente de novo.',
+  telegramHint: 'Abra o link no Telegram e toque em Iniciar. Depois volte para esta página.',
   alertErrors: {
     invalid_email: 'Confira o e-mail.',
     too_many_alerts: 'Limite de 10 alertas ativos por e-mail.',
