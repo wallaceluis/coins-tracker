@@ -1,4 +1,6 @@
 import fin from './finance/en'
+import finV2 from './finance/v2/en'
+import { deepMerge } from './merge'
 
 export default {
   title: 'Market Tracker',
@@ -99,7 +101,7 @@ export default {
   removeTicker: 'Remove {ticker}',
   tickerNotFound: "{ticker} wasn't found on B3.",
   tickerLimit: "You've already added the maximum of {max} stocks.",
-  fin,
+  fin: deepMerge(fin, finV2),
   myPortfolio: 'My portfolio',
   pfSubtitle: 'Average price, return and weight of each asset, in BRL',
   pfSummary: 'Portfolio summary',

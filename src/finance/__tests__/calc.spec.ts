@@ -26,6 +26,13 @@ const tx = (over: Partial<Transaction>): Transaction => ({
   source: 'manual',
   raw_text: null,
   created_at: '',
+  to_account_id: null,
+  paid: true,
+  invoice_month: null,
+  installment_group: null,
+  installment_no: null,
+  installment_total: null,
+  recurrence_id: null,
   ...over,
 })
 
@@ -60,7 +67,7 @@ describe('monthSummary', () => {
       ],
       '2026-11',
     )
-    expect(s).toEqual({
+    expect(s).toMatchObject({
       income: 5000,
       expense: 230,
       balance: 4770,

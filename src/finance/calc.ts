@@ -24,14 +24,31 @@ export interface MonthSummary {
   balance: number
   /** Gasto por categoria (chave '' = sem categoria) */
   byCategory: Record<string, number>
+  /** Do total, quanto ainda está a pagar / a receber (lançamentos não efetivados) */
+  toPay: number
+  toReceive: number
 }
 
+/**
+ * Receitas e despesas do mês por data (competência), incluindo as previstas.
+ * Transferências (e pagamento de fatura) ficam de fora: o dinheiro só mudou de conta.
+ */
 export function monthSummary(transactions: Transaction[], month: string): MonthSummary {
-  const summary: MonthSummary = { income: 0, expense: 0, balance: 0, byCategory: {} }
+  const summary: MonthSummary = {
+    income: 0,
+    expense: 0,
+    balance: 0,
+    byCategory: {},
+    toPay: 0,
+    toReceive: 0,
+  }
   for (const t of transactions) {
-    if (t.status !== 'confirmed' || monthOf(t.date) !== month) continue
-    if (t.kind === 'income') summary.income += t.amount
-    else {
+    if (t.status !== 'confirmed' || monthOf(t.date) !== month || t.kind === 'transfer') continue
+    if (t.kind === 'income') {
+      summary.income += t.amount
+      if (t.paid === false) summary.toReceive += t.amount
+    } else {
+      if (t.paid === false) summary.toPay += t.amount
       summary.expense += t.amount
       const key = t.category_id ?? ''
       summary.byCategory[key] = cents((summary.byCategory[key] ?? 0) + t.amount)
@@ -40,6 +57,8 @@ export function monthSummary(transactions: Transaction[], month: string): MonthS
   summary.income = cents(summary.income)
   summary.expense = cents(summary.expense)
   summary.balance = cents(summary.income - summary.expense)
+  summary.toPay = cents(summary.toPay)
+  summary.toReceive = cents(summary.toReceive)
   return summary
 }
 

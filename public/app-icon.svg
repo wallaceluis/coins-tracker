@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Ícone do app instalado: carteira com seta de crescimento, nas cores do tema (índigo → verde) -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6366f1" />
+      <stop offset="1" stop-color="#10b981" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <!-- Corpo da carteira -->
+  <rect x="104" y="168" width="304" height="212" rx="40" fill="#ffffff" fill-opacity="0.95" />
+  <path d="M136 168 L332 112 a24 24 0 0 1 30 23 V168 Z" fill="#ffffff" fill-opacity="0.7" />
+  <!-- Fecho -->
+  <rect x="300" y="240" width="108" height="68" rx="34" fill="#6366f1" />
+  <circle cx="334" cy="274" r="14" fill="#ffffff" />
+  <!-- Linha de crescimento -->
+  <polyline points="146,330 196,286 232,308 280,252" fill="none" stroke="#10b981" stroke-width="22"
+    stroke-linecap="round" stroke-linejoin="round" />
+</svg>

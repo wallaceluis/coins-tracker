@@ -1,4 +1,6 @@
 export type TxKind = 'expense' | 'income'
+/** Transferência entre contas (inclui pagar a fatura do cartão): não é receita nem despesa */
+export type EntryKind = TxKind | 'transfer'
 
 export interface Workspace {
   id: string
@@ -21,6 +23,16 @@ export interface Account {
   workspace_id: string
   name: string
   kind: AccountKind
+  /** Saldo no dia em que a conta foi cadastrada */
+  opening_balance: number
+  color: string
+  /** Só cartão de crédito (kind = 'credit') */
+  credit_limit: number | null
+  /** Dia em que a fatura fecha (compras depois disso vão para a próxima) */
+  closing_day: number | null
+  /** Dia do vencimento da fatura */
+  due_day: number | null
+  archived: boolean
 }
 
 export interface Category {
@@ -35,7 +47,7 @@ export interface Category {
 export interface Transaction {
   id: string
   workspace_id: string
-  kind: TxKind
+  kind: EntryKind
   amount: number
   description: string
   category_id: string | null
@@ -48,6 +60,43 @@ export interface Transaction {
   source: 'manual' | 'notification'
   raw_text: string | null
   created_at: string
+  /** Transferência: conta de destino */
+  to_account_id: string | null
+  /** false = a pagar/receber (previsto, ainda não efetivado) */
+  paid: boolean
+  /** Fatura do cartão ('AAAA-MM', mês do vencimento) */
+  invoice_month: string | null
+  installment_group: string | null
+  installment_no: number | null
+  installment_total: number | null
+  recurrence_id: string | null
+}
+
+export interface Recurrence {
+  id: string
+  workspace_id: string
+  kind: TxKind
+  amount: number
+  description: string
+  category_id: string | null
+  account_id: string | null
+  paid_by: string | null
+  shared: boolean
+  day_of_month: number
+  start_month: string
+  end_month: string | null
+  active: boolean
+}
+
+export interface Goal {
+  id: string
+  workspace_id: string
+  name: string
+  target_amount: number
+  saved_amount: number
+  deadline: string | null
+  color: string
+  emoji: string
 }
 
 export type HoldingKind = 'stock' | 'crypto' | 'fixed'

@@ -116,7 +116,7 @@ const label = (h: Holding) => (h.kind === 'stock' ? h.symbol : h.name || h.symbo
 
 <template>
   <div class="space-y-6">
-    <div class="grid gap-3 sm:grid-cols-3">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <div class="panel p-4">
         <p class="text-xs text-muted">{{ t('fin.inv.total') }}</p>
         <p class="text-2xl font-bold tabular-nums mt-1">{{ money(totals.value) }}</p>
@@ -190,7 +190,7 @@ const label = (h: Holding) => (h.kind === 'stock' ? h.symbol : h.name || h.symbo
           {{ t(`fin.inv.kind.${k}`) }}
         </button>
       </div>
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label class="block sm:col-span-2 lg:col-span-1">
           <span class="text-xs text-muted">{{ t(`fin.inv.symbol.${kind}`) }}</span>
           <input

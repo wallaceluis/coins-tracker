@@ -61,7 +61,7 @@ async function undo(id: string) {
     </button>
   </div>
 
-  <div v-else class="grid gap-6 lg:grid-cols-2 items-start">
+  <div v-else class="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
     <section class="panel p-5 space-y-4">
       <div>
         <h2 class="font-semibold">{{ t('fin.split.balances') }}</h2>

@@ -12,7 +12,7 @@ import {
 import { useFinance } from '@/finance/useFinance'
 import { useAuth } from '@/finance/useAuth'
 import { formatPrice } from '@/utils/formatters'
-import { ACCOUNT_KINDS, type AccountKind, type Category, type TxKind } from '@/finance/types'
+import type { Category, TxKind } from '@/finance/types'
 
 const { t, locale } = useI18n()
 const fin = useFinance()
@@ -105,18 +105,6 @@ async function removeCategory(c: Category) {
     await fin.deleteCategory(c.id)
 }
 
-// ---------- Contas ----------
-const newAccount = ref('')
-const newAccountKind = ref<AccountKind>('checking')
-async function addAccount() {
-  if (!newAccount.value.trim()) return
-  await fin.saveAccount({ name: newAccount.value.trim(), kind: newAccountKind.value })
-  newAccount.value = ''
-}
-async function removeAccount(id: string, name: string) {
-  if (window.confirm(t('fin.set.confirmDeleteAccount', { name }))) await fin.deleteAccount(id)
-}
-
 // ---------- Captura de notificações ----------
 const tokenLabel = ref('')
 const tokenAccount = ref('')
@@ -140,13 +128,13 @@ const curl = computed(
 </script>
 
 <template>
-  <div class="grid gap-6 lg:grid-cols-2 items-start">
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
     <!-- Espaço e pessoas -->
     <section class="panel p-5 space-y-4">
       <h2 class="font-semibold flex items-center gap-2">
         <UsersIcon class="w-5 h-5" /> {{ t('fin.set.sharing') }}
       </h2>
-      <form class="grid gap-3 sm:grid-cols-2" @submit.prevent="saveNames">
+      <form class="grid grid-cols-1 gap-3 sm:grid-cols-2" @submit.prevent="saveNames">
         <label class="block">
           <span class="text-xs text-muted">{{ t('fin.set.wsName') }}</span>
           <input
@@ -279,7 +267,10 @@ const curl = computed(
         </li>
       </ul>
 
-      <form class="grid gap-2 sm:grid-cols-[1fr_1fr_auto]" @submit.prevent="createToken">
+      <form
+        class="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto]"
+        @submit.prevent="createToken"
+      >
         <input
           v-model="tokenLabel"
           maxlength="40"
@@ -415,43 +406,6 @@ const curl = computed(
           })
         }}
       </p>
-    </section>
-
-    <!-- Contas -->
-    <section class="panel p-5 space-y-4">
-      <h2 class="font-semibold">{{ t('fin.set.accounts') }}</h2>
-      <ul class="space-y-1.5">
-        <li v-for="a in fin.accounts.value" :key="a.id" class="flex items-center gap-2 text-sm">
-          <span class="flex-1 truncate">{{ a.name }}</span>
-          <span class="text-xs text-muted">{{ t(`fin.accountKind.${a.kind}`) }}</span>
-          <button
-            type="button"
-            class="icon-btn !w-8 !h-8"
-            :aria-label="t('fin.delete')"
-            @click="removeAccount(a.id, a.name)"
-          >
-            <TrashIcon class="w-4 h-4" />
-          </button>
-        </li>
-      </ul>
-      <form class="flex gap-2" @submit.prevent="addAccount">
-        <input
-          v-model="newAccount"
-          maxlength="40"
-          class="field py-2 text-sm"
-          :placeholder="t('fin.set.newAccount')"
-        />
-        <select
-          v-model="newAccountKind"
-          class="field py-2 text-sm w-36 shrink-0"
-          :aria-label="t('fin.set.accountType')"
-        >
-          <option v-for="k in ACCOUNT_KINDS" :key="k" :value="k">
-            {{ t(`fin.accountKind.${k}`) }}
-          </option>
-        </select>
-        <button type="submit" class="btn shrink-0">{{ t('fin.add') }}</button>
-      </form>
     </section>
   </div>
 </template>

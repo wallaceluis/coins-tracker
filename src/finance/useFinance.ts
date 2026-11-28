@@ -2,13 +2,16 @@ import { computed, ref, shallowRef } from 'vue'
 import { useStorage } from '@vueuse/core'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from './supabase'
+import { installmentDates, splitInstallments } from './ledger'
 import type {
   Account,
   Category,
+  Goal,
   Holding,
   IngestToken,
   Invite,
   Member,
+  Recurrence,
   Settlement,
   Transaction,
   Workspace,
@@ -24,6 +27,8 @@ const holdings = ref<Holding[]>([])
 const settlements = ref<Settlement[]>([])
 const tokens = ref<IngestToken[]>([])
 const invites = ref<Invite[]>([])
+const recurrences = ref<Recurrence[]>([])
+const goals = ref<Goal[]>([])
 const loading = ref(false)
 const error = ref<string | null>(null)
 const channel = shallowRef<RealtimeChannel | null>(null)
@@ -41,6 +46,17 @@ const normHolding = (h: Holding): Holding => ({
   manual_value: num(h.manual_value),
 })
 const normSettlement = (s: Settlement): Settlement => ({ ...s, amount: Number(s.amount) })
+const normAccount = (a: Account): Account => ({
+  ...a,
+  opening_balance: Number(a.opening_balance ?? 0),
+  credit_limit: num(a.credit_limit),
+})
+const normRecurrence = (r: Recurrence): Recurrence => ({ ...r, amount: Number(r.amount) })
+const normGoal = (g: Goal): Goal => ({
+  ...g,
+  target_amount: Number(g.target_amount),
+  saved_amount: Number(g.saved_amount),
+})
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message)
@@ -111,9 +127,27 @@ const loaders = {
       ) as Settlement[]
     ).map(normSettlement)),
   accounts: async (ws: string) =>
-    (accounts.value = check(
-      await supabase().from('accounts').select('*').eq('workspace_id', ws).order('created_at'),
-    ) as Account[]),
+    (accounts.value = (
+      check(
+        await supabase().from('accounts').select('*').eq('workspace_id', ws).order('created_at'),
+      ) as Account[]
+    ).map(normAccount)),
+  recurrences: async (ws: string) =>
+    (recurrences.value = (
+      check(
+        await supabase()
+          .from('recurrences')
+          .select('*')
+          .eq('workspace_id', ws)
+          .order('day_of_month'),
+      ) as Recurrence[]
+    ).map(normRecurrence)),
+  goals: async (ws: string) =>
+    (goals.value = (
+      check(
+        await supabase().from('goals').select('*').eq('workspace_id', ws).order('created_at'),
+      ) as Goal[]
+    ).map(normGoal)),
   categories: async (ws: string) =>
     (categories.value = (
       check(
@@ -155,8 +189,10 @@ function subscribe(ws: string) {
     clearTimeout(timers[table])
     timers[table] = setTimeout(() => reload(table).catch(() => {}), 300)
   }
+  // Nome único a cada assinatura: o Supabase reaproveita canais com o mesmo nome e
+  // não deixa adicionar escutas num canal que já foi assinado
   channel.value = supabase()
-    .channel(`ws:${ws}`)
+    .channel(`ws:${ws}:${Date.now()}`)
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'transactions', filter: `workspace_id=eq.${ws}` },
@@ -172,6 +208,16 @@ function subscribe(ws: string) {
       { event: '*', schema: 'public', table: 'settlements', filter: `workspace_id=eq.${ws}` },
       () => later('settlements'),
     )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'goals', filter: `workspace_id=eq.${ws}` },
+      () => later('goals'),
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'accounts', filter: `workspace_id=eq.${ws}` },
+      () => later('accounts'),
+    )
     .subscribe()
 }
 
@@ -180,6 +226,13 @@ async function openWorkspace(id: string) {
   loading.value = true
   error.value = null
   try {
+    // Cria os lançamentos do mês das contas fixas (aluguel, salário...) antes de carregar.
+    // Se falhar (ex.: sem rede), segue com o que já existe.
+    try {
+      await supabase().rpc('materialize_recurrences', { p_workspace: id })
+    } catch {
+      /* segue sem gerar */
+    }
     await reload(...(Object.keys(loaders) as Table[]))
     subscribe(id)
   } catch (err) {
@@ -225,12 +278,26 @@ function reset() {
   settlements.value = []
   tokens.value = []
   invites.value = []
+  recurrences.value = []
+  goals.value = []
 }
 
 // ---------- Escrita ----------
 const ws = () => currentId.value
 
-type TxInput = Omit<Transaction, 'id' | 'workspace_id' | 'created_at' | 'source' | 'raw_text'>
+/** Campos que a tela preenche; os de parcelamento e recorrência têm valor padrão no banco. */
+export type TxInput = Omit<
+  Transaction,
+  | 'id'
+  | 'workspace_id'
+  | 'created_at'
+  | 'source'
+  | 'raw_text'
+  | 'installment_group'
+  | 'installment_no'
+  | 'installment_total'
+  | 'recurrence_id'
+>
 
 async function addTransaction(input: TxInput) {
   check(
@@ -239,6 +306,92 @@ async function addTransaction(input: TxInput) {
       .insert({ ...input, workspace_id: ws() }),
   )
   await reload('transactions')
+}
+
+/**
+ * Compra parcelada: cria as N parcelas de uma vez, uma por mês, ligadas pelo mesmo grupo.
+ * `invoiceOf(i)` devolve a fatura da parcela i (0 = primeira) quando a conta é um cartão,
+ * ou null fora dele.
+ */
+async function addInstallments(
+  input: TxInput,
+  count: number,
+  invoiceOf: (index: number) => string | null,
+) {
+  const group = crypto.randomUUID()
+  const amounts = splitInstallments(input.amount, count)
+  const dates = installmentDates(input.date, count)
+  const rows = amounts.map((amount, i) => {
+    const invoice = invoiceOf(i)
+    return {
+      ...input,
+      workspace_id: ws(),
+      amount,
+      date: dates[i]!,
+      // No cartão cada parcela já é dívida da fatura dela; fora do cartão, as futuras ficam a pagar
+      paid: i === 0 || invoice !== null ? input.paid : false,
+      invoice_month: invoice,
+      installment_group: group,
+      installment_no: i + 1,
+      installment_total: count,
+    }
+  })
+  check(await supabase().from('transactions').insert(rows))
+  await reload('transactions')
+}
+
+/** Apaga esta parcela e as seguintes (ex.: compra cancelada no meio). */
+async function deleteInstallmentsFrom(tx: Transaction) {
+  if (!tx.installment_group || !tx.installment_no) return deleteTransaction(tx.id)
+  check(
+    await supabase()
+      .from('transactions')
+      .delete()
+      .eq('installment_group', tx.installment_group)
+      .gte('installment_no', tx.installment_no),
+  )
+  await reload('transactions')
+}
+
+/** Marca como pago/recebido, ou volta para em aberto. */
+async function setPaid(id: string, paid: boolean) {
+  check(await supabase().from('transactions').update({ paid }).eq('id', id))
+  transactions.value = transactions.value.map((t) => (t.id === id ? { ...t, paid } : t))
+}
+
+type RecurrenceInput = Omit<Recurrence, 'id' | 'workspace_id'>
+async function saveRecurrence(input: RecurrenceInput, id?: string) {
+  if (id) check(await supabase().from('recurrences').update(input).eq('id', id))
+  else
+    check(
+      await supabase()
+        .from('recurrences')
+        .insert({ ...input, workspace_id: ws() }),
+    )
+  // Gera na hora os meses que já passaram desde o início
+  check(await supabase().rpc('materialize_recurrences', { p_workspace: ws() }))
+  await reload('recurrences', 'transactions')
+}
+/** Para de gerar meses novos; os lançamentos já criados continuam. */
+async function deleteRecurrence(id: string) {
+  check(await supabase().from('recurrences').delete().eq('id', id))
+  await reload('recurrences', 'transactions')
+}
+
+type GoalInput = Omit<Goal, 'id' | 'workspace_id'>
+async function saveGoal(input: GoalInput, id?: string) {
+  if (id) check(await supabase().from('goals').update(input).eq('id', id))
+  else
+    check(
+      await supabase()
+        .from('goals')
+        .insert({ ...input, workspace_id: ws() }),
+    )
+  await reload('goals')
+}
+async function deleteGoal(id: string) {
+  check(await supabase().from('goals').delete().eq('id', id))
+  goals.value = goals.value.filter((g) => g.id !== id)
 }
 async function updateTransaction(id: string, patch: Partial<TxInput>) {
   check(await supabase().from('transactions').update(patch).eq('id', id))
@@ -395,6 +548,8 @@ async function updateProfileName(userId: string, displayName: string) {
 export function useFinance() {
   const current = computed(() => workspaces.value.find((w) => w.id === currentId.value) ?? null)
   const pending = computed(() => transactions.value.filter((t) => t.status === 'pending'))
+  /** Contas e cartões não arquivados (os que aparecem nos formulários) */
+  const activeAccounts = computed(() => accounts.value.filter((a) => !a.archived))
   const memberName = (id: string | null) =>
     members.value.find((m) => m.user_id === id)?.display_name ?? '—'
 
@@ -411,6 +566,9 @@ export function useFinance() {
     settlements,
     tokens,
     invites,
+    recurrences,
+    goals,
+    activeAccounts,
     loading,
     error,
     memberName,
@@ -419,6 +577,13 @@ export function useFinance() {
     openWorkspace,
     reload,
     addTransaction,
+    addInstallments,
+    deleteInstallmentsFrom,
+    setPaid,
+    saveRecurrence,
+    deleteRecurrence,
+    saveGoal,
+    deleteGoal,
     updateTransaction,
     deleteTransaction,
     saveHolding,
