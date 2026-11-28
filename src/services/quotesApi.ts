@@ -46,9 +46,11 @@ export type ManagedAlert = {
   createdAt: string
 }
 
+export type TelegramStatus = { available: boolean; linked: boolean }
+
 export async function fetchManagedAlerts(
   token: string,
-): Promise<{ email: string; alerts: ManagedAlert[] }> {
+): Promise<{ email: string; telegram?: TelegramStatus; alerts: ManagedAlert[] }> {
   const res = await fetch(`/api/alerts/manage?token=${encodeURIComponent(token)}`)
   if (!res.ok) throw new Error('invalid_token')
   return res.json()
@@ -59,4 +61,20 @@ export async function deleteManagedAlert(token: string, id: string): Promise<voi
     method: 'DELETE',
   })
   if (!res.ok) throw new Error('delete_failed')
+}
+
+/** Link de uso único t.me/<bot>?start=... para conectar o Telegram. */
+export async function createTelegramLink(token: string): Promise<string> {
+  const res = await fetch(`/api/alerts/telegram?token=${encodeURIComponent(token)}`, {
+    method: 'POST',
+  })
+  if (!res.ok) throw new Error('telegram_link_failed')
+  return ((await res.json()) as { url: string }).url
+}
+
+export async function unlinkTelegram(token: string): Promise<void> {
+  const res = await fetch(`/api/alerts/telegram?token=${encodeURIComponent(token)}`, {
+    method: 'DELETE',
+  })
+  if (!res.ok) throw new Error('telegram_unlink_failed')
 }

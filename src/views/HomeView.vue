@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import {
   ArrowPathIcon,
   BellAlertIcon,
+  BriefcaseIcon,
   ExclamationTriangleIcon,
   WalletIcon,
 } from '@heroicons/vue/24/outline'
@@ -158,6 +159,12 @@ watch(selectedId, () => {
           </button>
         </div>
         <div class="flex items-center gap-4">
+          <RouterLink
+            to="/carteira"
+            class="inline-flex items-center gap-1.5 text-sm text-muted hover:text-[var(--text)]"
+          >
+            <BriefcaseIcon class="w-4 h-4" /> {{ t('myPortfolio') }}
+          </RouterLink>
           <RouterLink
             v-if="alertsEnabled"
             to="/alertas"

@@ -31,6 +31,12 @@ CREATE TABLE IF NOT EXISTS subscribers (
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Telegram: chat vinculado ao e-mail e o token de uso único do link t.me/<bot>?start=...
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS telegram_chat_id TEXT;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS telegram_link_token TEXT UNIQUE;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS telegram_link_expires_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS subscribers_telegram_idx ON subscribers (telegram_chat_id) WHERE telegram_chat_id IS NOT NULL;
+
 -- Cache de cotações da bolsa: o plano grátis da brapi tem limite mensal
 CREATE TABLE IF NOT EXISTS quote_cache (
   symbol     TEXT PRIMARY KEY,

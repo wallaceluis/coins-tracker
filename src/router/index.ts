@@ -12,6 +12,7 @@ const router = createRouter({
       name: 'invite',
       component: () => import('../views/InviteView.vue'),
     },
+    { path: '/carteira', name: 'portfolio', component: () => import('../views/PortfolioView.vue') },
   ],
 })
 
