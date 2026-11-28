@@ -1,3 +1,5 @@
+import fin from './finance/en'
+
 export default {
   title: 'Market Tracker',
   subtitle: 'Crypto and stocks',
@@ -89,4 +91,5 @@ export default {
   removeTicker: 'Remove {ticker}',
   tickerNotFound: "{ticker} wasn't found on B3.",
   tickerLimit: "You've already added the maximum of {max} stocks.",
+  fin,
 }

@@ -6,6 +6,12 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'home', component: HomeView },
     { path: '/alertas', name: 'alerts', component: () => import('../views/ManageAlertsView.vue') },
+    { path: '/financas', name: 'finance', component: () => import('../views/FinanceView.vue') },
+    {
+      path: '/financas/convite/:code',
+      name: 'invite',
+      component: () => import('../views/InviteView.vue'),
+    },
   ],
 })
 

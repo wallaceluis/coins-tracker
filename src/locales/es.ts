@@ -1,3 +1,5 @@
+import fin from './finance/es'
+
 export default {
   title: 'Market Tracker',
   subtitle: 'Cripto y bolsa',
@@ -90,4 +92,5 @@ export default {
   removeTicker: 'Quitar {ticker}',
   tickerNotFound: '{ticker} no se encontró en la B3.',
   tickerLimit: 'Ya agregaste el máximo de {max} acciones.',
+  fin,
 }

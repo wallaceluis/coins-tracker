@@ -65,6 +65,24 @@ shared/              tipos usados pelo front e pelo back
 src/                 app Vue (views, components, composables)
 ```
 
+## Finanças (área logada e compartilhável)
+
+Em `/financas`, cada pessoa entra com e-mail e senha (Supabase Auth) e organiza o dinheiro em **espaços**. Um espaço pode ser só seu ou dividido com quem você convidar por link (casal, família, república, viagem).
+
+- **Lançamentos**: receitas e despesas por categoria e conta, com quem pagou e a opção "dividir entre todos".
+- **Orçamento**: limite mensal por categoria, com aviso a partir de 80% e acima de 100%.
+- **Investimentos**: ações da B3 e cripto cotadas pelas mesmas APIs do painel, mais renda fixa com valor manual. Mostra o resultado e a distribuição da carteira.
+- **Divisão**: saldo de cada pessoa nas despesas divididas e o menor número de pagamentos para acertar.
+- **Gastos pelas notificações**: o celular (MacroDroid ou Tasker no Android, Atalhos no iPhone) manda o texto da notificação do banco para `POST /api/finance/notify`. O app lê o valor e o estabelecimento (`shared/notification.ts`) e cria um lançamento pendente para revisão, já com a categoria usada da última vez na mesma loja.
+- Tudo em tempo real entre os membros (Supabase Realtime). O acesso é protegido por RLS: só membros do espaço leem e escrevem os dados dele.
+
+**Configuração**
+
+1. Crie um projeto no Supabase e rode `supabase/migrations/20261128000000_finance.sql` (SQL Editor ou `supabase db push`).
+2. Em *Authentication → Sign In / Providers → Email*, desligue **Confirm email** ou configure um SMTP próprio em *Authentication → Emails* (o Resend serve). O SMTP padrão do Supabase só entrega para membros da organização.
+3. Em *Authentication → URL Configuration*, coloque a URL do app em **Site URL** e em **Redirect URLs** (para os links de confirmação e de nova senha).
+4. Na Vercel, defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (a chave publicável pode ir para o navegador). A função `/api/finance/notify` usa as mesmas variáveis.
+
 ## Configuração (tudo no plano grátis)
 
 1. **Banco**: no projeto da Vercel, vá em *Storage → Create Database → Neon (Postgres)* e conecte ao projeto. A Vercel cria a variável `DATABASE_URL` sozinha. Supabase também funciona; nesse caso use a URL do *connection pooler*.
