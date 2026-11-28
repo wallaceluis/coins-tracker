@@ -1,6 +1,7 @@
 import { db } from '../../server/db.js'
 import { alertsForManageToken, deleteAlertForManager } from '../../server/alerts/repo.js'
 import { json, param } from '../../server/http.js'
+import { telegramEnabled } from '../../server/telegram/bot.js'
 
 /** GET /api/alerts/manage?token=... → alertas ativos do e-mail dono do token. */
 export async function GET(req: Request): Promise<Response> {
@@ -11,6 +12,7 @@ export async function GET(req: Request): Promise<Response> {
   return json(
     {
       email: data.email,
+      telegram: { available: telegramEnabled(), linked: data.telegramLinked },
       alerts: data.alerts.map((a) => ({
         id: a.id,
         kind: a.kind,

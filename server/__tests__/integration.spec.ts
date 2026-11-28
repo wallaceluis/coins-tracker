@@ -13,6 +13,8 @@ type Sent = { to: string[]; subject: string; html: string; text: string; headers
 
 describe.skipIf(!url)('alerts end to end (real Postgres)', () => {
   const sent: Sent[] = []
+  const tgSent: { chat_id: string; text: string }[] = []
+  let telegramStatus = 200
   const prices = { bitcoin: 500_000, PETR4: 38 }
   let brapiCalls = 0
 
@@ -23,6 +25,14 @@ describe.skipIf(!url)('alerts end to end (real Postgres)', () => {
     if (u.hostname === 'api.resend.com') {
       sent.push(JSON.parse(String(init?.body)))
       return Response.json({ id: 'email-1' })
+    }
+    if (u.hostname === 'api.telegram.org') {
+      expect(u.pathname).toBe('/bottg-token/sendMessage')
+      if (telegramStatus !== 200) {
+        return Response.json({ ok: false, description: 'Forbidden: bot was blocked by the user' }, { status: telegramStatus })
+      }
+      tgSent.push(JSON.parse(String(init?.body)))
+      return Response.json({ ok: true, result: {} })
     }
     if (u.pathname.endsWith('/simple/price')) {
       return Response.json({ bitcoin: { brl: prices.bitcoin, usd: prices.bitcoin / 5 } })
@@ -50,6 +60,8 @@ describe.skipIf(!url)('alerts end to end (real Postgres)', () => {
     unsubscribe: (req: Request) => Promise<Response>
     cron: (req: Request) => Promise<Response>
     quotes: (req: Request) => Promise<Response>
+    telegramLink: (req: Request) => Promise<Response>
+    webhook: (req: Request) => Promise<Response>
   }
   let sql: import('../db').Sql
   let closeDb: () => Promise<void>
@@ -69,6 +81,9 @@ describe.skipIf(!url)('alerts end to end (real Postgres)', () => {
       RESEND_API_KEY: 're_test',
       APP_URL: 'https://app.test',
       CRON_SECRET: 's3cret',
+      TELEGRAM_BOT_TOKEN: 'tg-token',
+      TELEGRAM_BOT_USERNAME: '@market_bot',
+      TELEGRAM_WEBHOOK_SECRET: 'hook',
     })
     vi.stubGlobal('fetch', fakeFetch)
     const dbModule = await import('../db')
@@ -88,11 +103,15 @@ describe.skipIf(!url)('alerts end to end (real Postgres)', () => {
       unsubscribe: unsub.GET,
       cron: (await import('../../api/cron/check-alerts')).POST,
       quotes: (await import('../../api/quotes')).GET,
+      telegramLink: (await import('../../api/alerts/telegram')).POST,
+      webhook: (await import('../../api/telegram/webhook')).POST,
     }
   })
 
   beforeEach(() => {
     sent.length = 0
+    tgSent.length = 0
+    telegramStatus = 200
     vi.useRealTimers()
   })
 
@@ -210,5 +229,80 @@ describe.skipIf(!url)('alerts end to end (real Postgres)', () => {
     expect(ok.headers.get('cache-control')).toContain('s-maxage')
     expect((await ok.json()).quotes[0]).toMatchObject({ symbol: 'PETR4' })
     expect((await handlers.quotes(new Request('http://t/api/quotes?tickers=DROP;TABLE'))).status).toBe(400)
+  })
+
+  describe('telegram', () => {
+    let manageToken = ''
+    const tg = async (text: string, chatId = 777) => {
+      const res = await handlers.webhook(
+        new Request('http://t/api/telegram/webhook', {
+          method: 'POST',
+          headers: { 'x-telegram-bot-api-secret-token': 'hook' },
+          body: JSON.stringify({ message: { text, chat: { id: chatId, type: 'private' } } }),
+        }),
+      )
+      return (await res.json()) as { method?: string; chat_id?: number; text?: string }
+    }
+    const manage = async () =>
+      (await handlers.manageGet(new Request(`http://t/api/alerts/manage?token=${manageToken}`))).json()
+    const linkUrl = async () => {
+      const res = await handlers.telegramLink(new Request(`http://t/api/alerts/telegram?token=${manageToken}`, { method: 'POST' }))
+      return new URL((await res.json()).url)
+    }
+
+    it('links a chat through a single-use t.me link', async () => {
+      await post({ email: 'tg@example.com', kind: 'crypto', symbol: 'bitcoin', condition: 'above', target: 600000, currency: 'BRL' })
+      const res = await handlers.confirm(new Request(lastLink(/https:\/\/app\.test\/api\/alerts\/confirm\?token=\S+/)))
+      manageToken = new URL(res.headers.get('location')!).searchParams.get('token')!
+      expect((await manage()).telegram).toEqual({ available: true, linked: false })
+
+      const bad = await handlers.telegramLink(new Request('http://t/api/alerts/telegram?token=nope', { method: 'POST' }))
+      expect(bad.status).toBe(404)
+
+      const url = await linkUrl()
+      expect(url.host).toBe('t.me')
+      expect(url.pathname).toBe('/market_bot')
+      const start = url.searchParams.get('start')!
+
+      const reply = await tg(`/start ${start}`)
+      expect(reply).toMatchObject({ method: 'sendMessage', chat_id: 777 })
+      expect(reply.text).toContain('tg@example.com')
+      expect((await manage()).telegram.linked).toBe(true)
+
+      // O mesmo link não serve para outro chat
+      expect((await tg(`/start ${start}`, 999)).text).toMatch(/não é válido/)
+    })
+
+    it('sends the triggered alert to Telegram as well as email', async () => {
+      prices.bitcoin = 610_000
+      const summary = await (await cron()).json()
+      expect(summary).toMatchObject({ notified: 1, telegram: 1, errors: [] })
+      expect(sent).toHaveLength(1)
+      expect(tgSent).toHaveLength(1)
+      expect(tgSent[0]).toMatchObject({ chat_id: '777', parse_mode: 'HTML' })
+      expect(tgSent[0]!.text).toMatch(/Bitcoin \(BTC\)<\/b> subiu para/)
+    })
+
+    it('answers /alertas and unlinks with /parar', async () => {
+      expect((await tg('/alertas')).text).toMatch(/Bitcoin \(BTC\): subir para/)
+      expect((await tg('/parar')).text).toMatch(/Desconectado/)
+      expect((await manage()).telegram.linked).toBe(false)
+      expect((await tg('/alertas')).text).toMatch(/não está conectado/)
+    })
+
+    it('unlinks the chat when the user blocks the bot, without resending the email', async () => {
+      await tg(`/start ${(await linkUrl()).searchParams.get('start')}`)
+      prices.bitcoin = 590_000
+      await cron() // rearma
+      prices.bitcoin = 620_000
+      telegramStatus = 403
+      const summary = await (await cron()).json()
+      expect(summary).toMatchObject({ notified: 1, telegram: 0 })
+      expect(summary.errors[0]).toMatch(/^telegram: .*403/)
+      expect(sent).toHaveLength(1)
+      expect((await manage()).telegram.linked).toBe(false)
+      await cron()
+      expect(sent).toHaveLength(1)
+    })
   })
 })

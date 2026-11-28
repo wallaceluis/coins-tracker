@@ -22,6 +22,8 @@ export interface AlertRow {
   last_price: number | null
   last_sent_at: Date | null
   created_at: Date
+  /** Chat do Telegram vinculado ao e-mail (só em `activeAlerts`) */
+  telegram_chat_id?: string | null
 }
 
 // NUMERIC chega como string do driver; normaliza para número
@@ -74,13 +76,18 @@ export async function manageTokenFor(sql: Sql, email: string): Promise<string> {
   return row!.manage_token
 }
 
-export async function alertsForManageToken(sql: Sql, manageToken: string): Promise<{ email: string; alerts: AlertRow[] } | null> {
-  const [sub] = await sql<{ email: string }[]>`SELECT email FROM subscribers WHERE manage_token = ${manageToken}`
+export async function alertsForManageToken(
+  sql: Sql,
+  manageToken: string,
+): Promise<{ email: string; telegramLinked: boolean; alerts: AlertRow[] } | null> {
+  const [sub] = await sql<{ email: string; telegram_chat_id: string | null }[]>`
+    SELECT email, telegram_chat_id FROM subscribers WHERE manage_token = ${manageToken}
+  `
   if (!sub) return null
   const rows = await sql`
     SELECT * FROM alerts WHERE lower(email) = ${sub.email} AND confirmed_at IS NOT NULL ORDER BY created_at DESC
   `
-  return { email: sub.email, alerts: rows.map(toRow) }
+  return { email: sub.email, telegramLinked: sub.telegram_chat_id !== null, alerts: rows.map(toRow) }
 }
 
 /** Remove um alerta pelo token do próprio alerta (link do e-mail) ou pelo token de gestão + id. */
@@ -99,7 +106,11 @@ export async function deleteAlertForManager(sql: Sql, manageToken: string, id: s
 }
 
 export async function activeAlerts(sql: Sql): Promise<AlertRow[]> {
-  const rows = await sql`SELECT * FROM alerts WHERE confirmed_at IS NOT NULL ORDER BY id`
+  const rows = await sql`
+    SELECT a.*, s.telegram_chat_id FROM alerts a
+    LEFT JOIN subscribers s ON s.email = lower(a.email)
+    WHERE a.confirmed_at IS NOT NULL ORDER BY a.id
+  `
   return rows.map(toRow)
 }
 

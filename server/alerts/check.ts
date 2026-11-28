@@ -4,6 +4,9 @@ import { sendEmail, type Email } from '../email/resend.js'
 import { triggeredEmail } from '../email/templates.js'
 import { isB3Open } from '../market-hours.js'
 import { getStocks } from '../quotes/cache.js'
+import { TelegramError, sendTelegram, telegramEnabled } from '../telegram/bot.js'
+import { triggeredMessage } from '../telegram/messages.js'
+import { unlinkChat } from '../telegram/repo.js'
 import { fetchCryptoPrices } from '../quotes/coingecko.js'
 import { evaluate } from './evaluate.js'
 import { activeAlerts, manageTokenFor, markChecked, purgeUnconfirmed, type AlertRow } from './repo.js'
@@ -11,6 +14,8 @@ import { activeAlerts, manageTokenFor, markChecked, purgeUnconfirmed, type Alert
 export interface CheckSummary {
   checked: number
   notified: number
+  /** Quantos desses avisos também foram pelo Telegram */
+  telegram: number
   rearmed: number
   skippedStocks: boolean
   errors: string[]
@@ -29,7 +34,7 @@ interface Deps {
  */
 export async function runCheck(sql: Sql, { now = new Date(), fetchImpl = fetch, send }: Deps = {}): Promise<CheckSummary> {
   const deliver = send ?? ((email: Email) => sendEmail(email, fetchImpl))
-  const summary: CheckSummary = { checked: 0, notified: 0, rearmed: 0, skippedStocks: false, errors: [] }
+  const summary: CheckSummary = { checked: 0, notified: 0, telegram: 0, rearmed: 0, skippedStocks: false, errors: [] }
 
   await purgeUnconfirmed(sql)
   const alerts = await activeAlerts(sql)
@@ -76,14 +81,17 @@ export async function runCheck(sql: Sql, { now = new Date(), fetchImpl = fetch, 
     try {
       if (decision === 'notify') {
         const manage = await manageTokenFor(sql, alert.email)
-        const email = triggeredEmail(alert, price, {
+        const urls = {
           unsubscribe: `${base}/api/alerts/unsubscribe?token=${alert.token}`,
           manage: `${base}/alertas?token=${manage}`,
           view: `${base}/?${alert.kind === 'stock' ? 'tab=stocks&' : ''}asset=${encodeURIComponent(alert.symbol)}`,
-        })
-        await deliver({ to: alert.email, ...email, unsubscribeUrl: `${base}/api/alerts/unsubscribe?token=${alert.token}` })
+        }
+        await deliver({ to: alert.email, ...triggeredEmail(alert, price, urls), unsubscribeUrl: urls.unsubscribe })
         await markChecked(sql, alert.id, price, { triggered: true, sent: true })
         summary.notified++
+        if (alert.telegram_chat_id && telegramEnabled()) {
+          await notifyTelegram(sql, alert.telegram_chat_id, triggeredMessage(alert, price, urls), fetchImpl, summary)
+        }
       } else if (decision === 'rearm') {
         await markChecked(sql, alert.id, price, { triggered: false })
         summary.rearmed++
@@ -97,4 +105,25 @@ export async function runCheck(sql: Sql, { now = new Date(), fetchImpl = fetch, 
   }
 
   return summary
+}
+
+/**
+ * O e-mail é o canal principal: uma falha aqui só entra no resumo, sem
+ * reenviar o alerta (senão o e-mail chegaria duplicado na próxima rodada).
+ */
+async function notifyTelegram(
+  sql: Sql,
+  chatId: string,
+  message: Parameters<typeof sendTelegram>[1],
+  fetchImpl: typeof fetch,
+  summary: CheckSummary,
+) {
+  try {
+    await sendTelegram(chatId, message, fetchImpl)
+    summary.telegram++
+  } catch (err) {
+    // 403: a pessoa bloqueou o bot; para de tentar nesse chat
+    if (err instanceof TelegramError && err.status === 403) await unlinkChat(sql, chatId)
+    summary.errors.push(`telegram: ${(err as Error).message}`)
+  }
 }

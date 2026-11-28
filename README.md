@@ -31,6 +31,7 @@ Painel de **criptomoedas e ações da B3** com gráficos, conversor e **alertas 
   - Dispara uma vez ao cruzar o alvo e só rearma quando o preço volta com folga de 0,5%, então não chega um e-mail a cada oscilação.
   - Página "Meus alertas" e link de remoção em todo e-mail, com descadastro de um clique (`List-Unsubscribe`) no Gmail e no Outlook.
   - Limites contra abuso: 10 alertas ativos por e-mail, 5 pedidos pendentes por hora e um campo honeypot.
+- **Alertas no Telegram** (opcional): em "Meus alertas", o botão *Conectar Telegram* abre o bot com um link de uso único (vale 30 min). A partir daí cada alerta também chega como mensagem, com os comandos `/alertas` e `/parar`. Se a pessoa bloquear o bot, o chat é desconectado sozinho e o e-mail continua funcionando.
 - **Conversor nos dois sentidos**: quanto de cripto ou quantas ações o seu dinheiro compra, e o contrário.
 - **Atualização automática**: a cada 60 s para cripto e 5 min para ações, pausada com a aba em segundo plano.
 - **Interface**: 3 idiomas, tema claro/escuro que segue o sistema, acessível por teclado e responsiva.
@@ -83,8 +84,17 @@ src/                 app Vue (views, components, composables)
    | `APP_URL`        | `https://coins-tracker-taupe.vercel.app`                  |
    | `CRON_SECRET`    | um texto aleatório longo (ex.: `openssl rand -hex 32`)    |
 
+   | `TELEGRAM_BOT_TOKEN` | opcional: token do bot criado no [@BotFather](https://t.me/BotFather) |
+   | `TELEGRAM_BOT_USERNAME` | opcional: @username do bot                             |
+   | `TELEGRAM_WEBHOOK_SECRET` | opcional: texto aleatório (`openssl rand -hex 32`)   |
+
 5. **Secrets no GitHub** (*Settings → Secrets and variables → Actions*): `APP_URL` e `CRON_SECRET` com os mesmos valores.
 6. Faça um novo deploy na Vercel e rode o workflow **Price alerts** manualmente uma vez (*Actions → Price alerts → Run workflow*) para conferir.
+7. **Telegram** (opcional): com as três variáveis `TELEGRAM_*` configuradas e o deploy feito, registre o webhook e o menu de comandos do bot uma vez:
+
+   ```bash
+   curl -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/telegram/setup"
+   ```
 
 > O GitHub pausa workflows agendados em repositórios públicos sem nenhum commit há 60 dias; se isso acontecer, é só reativar em *Actions*. Para não depender disso, dá para apontar um serviço gratuito como o [cron-job.org](https://cron-job.org) para a mesma URL com o cabeçalho `Authorization`.
 
