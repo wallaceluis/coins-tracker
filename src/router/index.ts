@@ -6,6 +6,7 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'home', component: HomeView },
     { path: '/alertas', name: 'alerts', component: () => import('../views/ManageAlertsView.vue') },
+    { path: '/carteira', name: 'portfolio', component: () => import('../views/PortfolioView.vue') },
   ],
 })
 

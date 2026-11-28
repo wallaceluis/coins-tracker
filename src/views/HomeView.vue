@@ -3,7 +3,12 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { useStorage } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { ArrowPathIcon, BellAlertIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
+import {
+  ArrowPathIcon,
+  BellAlertIcon,
+  BriefcaseIcon,
+  ExclamationTriangleIcon,
+} from '@heroicons/vue/24/outline'
 import { useMarket } from '@/composables/useMarket'
 import { MAX_EXTRA_TICKERS, useStocks } from '@/composables/useStocks'
 import { useCryptoHistory } from '@/composables/useCryptoHistory'
@@ -151,13 +156,21 @@ watch(selectedId, () => {
             {{ t(k === 'crypto' ? 'tabCrypto' : 'tabStocks') }}
           </button>
         </div>
-        <RouterLink
-          v-if="alertsEnabled"
-          to="/alertas"
-          class="inline-flex items-center gap-1.5 text-sm text-muted hover:text-[var(--text)]"
-        >
-          <BellAlertIcon class="w-4 h-4" /> {{ t('myAlerts') }}
-        </RouterLink>
+        <div class="flex items-center gap-4">
+          <RouterLink
+            to="/carteira"
+            class="inline-flex items-center gap-1.5 text-sm text-muted hover:text-[var(--text)]"
+          >
+            <BriefcaseIcon class="w-4 h-4" /> {{ t('myPortfolio') }}
+          </RouterLink>
+          <RouterLink
+            v-if="alertsEnabled"
+            to="/alertas"
+            class="inline-flex items-center gap-1.5 text-sm text-muted hover:text-[var(--text)]"
+          >
+            <BellAlertIcon class="w-4 h-4" /> {{ t('myAlerts') }}
+          </RouterLink>
+        </div>
       </div>
 
       <div
