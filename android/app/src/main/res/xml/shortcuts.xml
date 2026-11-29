@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Atalho ao segurar o ícone: abre a configuração da captura direto -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="capture"
+        android:shortcutShortLabel="@string/settings_title">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="br.com.wallaceluis.financas.SettingsActivity"
+            android:targetPackage="br.com.wallaceluis.financas" />
+    </shortcut>
+</shortcuts>

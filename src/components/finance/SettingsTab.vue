@@ -111,6 +111,30 @@ const tokenAccount = ref('')
 const freshToken = ref<string | null>(null)
 // Edge Function do Supabase: funciona em qualquer hospedagem do site (sem depender da Vercel)
 const endpoint = `${(import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '')}/functions/v1/notify`
+// ---------- App Android (APK) ----------
+// Dentro do APK existe window.FinancasAndroid (ponte com o app nativo que lê as notificações)
+type AndroidBridge = { setToken(t: string): boolean; status(): string; openSettings(): void }
+const android = (window as unknown as { FinancasAndroid?: AndroidBridge }).FinancasAndroid ?? null
+const isAndroidBrowser = !android && /android/i.test(navigator.userAgent)
+const APK_URL =
+  'https://github.com/wallaceluis/coins-tracker/releases/download/android-latest/financas.apk'
+const androidStatus = ref<{ token: boolean; access: boolean; apps: number } | null>(null)
+function readAndroidStatus() {
+  try {
+    androidStatus.value = android ? JSON.parse(android.status()) : null
+  } catch {
+    androidStatus.value = null
+  }
+}
+readAndroidStatus()
+/** Gera um token para este celular e entrega direto ao app nativo (sem copiar e colar) */
+async function enableOnThisPhone() {
+  if (!android) return
+  const token = await fin.createToken(t('fin.apk.deviceLabel'), tokenAccount.value || null)
+  android.setToken(token) // abre a tela de configuração da captura no celular
+  readAndroidStatus()
+}
+
 async function createToken() {
   freshToken.value = await fin.createToken(
     tokenLabel.value.trim() || t('fin.set.phone'),
@@ -235,6 +259,34 @@ const curl = computed(
         <DevicePhoneMobileIcon class="w-5 h-5" /> {{ t('fin.set.capture') }}
       </h2>
       <p class="text-sm text-muted">{{ t('fin.set.captureIntro') }}</p>
+
+      <!-- Dentro do APK: liga a captura neste celular com um toque -->
+      <div v-if="android" class="rounded-xl border border-accent/50 p-3 space-y-2">
+        <p class="text-sm font-semibold">{{ t('fin.apk.thisPhone') }}</p>
+        <p v-if="androidStatus" class="text-xs text-muted">
+          {{ androidStatus.token ? '● ' : '○ ' }}{{ t('fin.apk.token') }} ·
+          {{ androidStatus.access ? '● ' : '○ ' }}{{ t('fin.apk.access') }} ·
+          {{ t('fin.apk.apps', { n: androidStatus.apps }) }}
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="btn" @click="enableOnThisPhone">
+            {{ t(androidStatus?.token ? 'fin.apk.renew' : 'fin.apk.enable') }}
+          </button>
+          <button type="button" class="btn btn-ghost" @click="android.openSettings()">
+            {{ t('fin.apk.settings') }}
+          </button>
+        </div>
+      </div>
+
+      <!-- No navegador do Android: oferece o APK que lê as notificações sozinho -->
+      <a
+        v-else-if="isAndroidBrowser"
+        :href="APK_URL"
+        class="block rounded-xl border border-accent/50 p-3 text-sm hover:border-accent"
+      >
+        <span class="font-semibold">{{ t('fin.apk.download') }}</span>
+        <span class="block text-xs text-muted mt-0.5">{{ t('fin.apk.downloadHint') }}</span>
+      </a>
 
       <ul v-if="fin.tokens.value.length" class="divide-y divide-[var(--line)]">
         <li

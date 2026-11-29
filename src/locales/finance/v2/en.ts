@@ -142,6 +142,19 @@ export default {
     deposit: 'Add',
     withdraw: 'Take out',
   },
+  apk: {
+    thisPhone: 'Capture on this phone',
+    token: 'token',
+    access: 'notification access',
+    apps: '{n} apps selected',
+    enable: 'Turn on for this phone',
+    renew: 'Create a new token',
+    settings: 'Capture settings',
+    deviceLabel: 'Android app',
+    download: 'Download the Android app',
+    downloadHint:
+      'Reads bank notifications on its own, no MacroDroid needed. Install the .apk and open it.',
+  },
   onboarding: {
     account: { title: 'Add your accounts', hint: 'Bank and card, with today’s balance.' },
   },

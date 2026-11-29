@@ -142,6 +142,19 @@ export default {
     deposit: 'Guardar',
     withdraw: 'Retirar',
   },
+  apk: {
+    thisPhone: 'Captura en este móvil',
+    token: 'token',
+    access: 'acceso a notificaciones',
+    apps: '{n} apps elegidas',
+    enable: 'Activar en este móvil',
+    renew: 'Crear token nuevo',
+    settings: 'Configurar captura',
+    deviceLabel: 'App Android',
+    download: 'Descargar la app para Android',
+    downloadHint:
+      'Lee las notificaciones del banco sola, sin MacroDroid. Instala el .apk y ábrelo.',
+  },
   onboarding: {
     account: { title: 'Añade tus cuentas', hint: 'Banco y tarjeta, con el saldo de hoy.' },
   },
