@@ -85,6 +85,12 @@ Em `/financas`, cada pessoa entra com e-mail e senha (Supabase Auth) e organiza 
 3. Em *Authentication → URL Configuration*, coloque a URL do app em **Site URL** e em **Redirect URLs** (para os links de confirmação e de nova senha).
 4. Na Vercel, defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (a chave publicável pode ir para o navegador). A função `/api/finance/notify` usa as mesmas variáveis.
 
+**Publicação sem Vercel (servidor próprio)**
+
+- Captura de notificações: Edge Function do Supabase `notify` (`supabase/functions/notify`), em `https://<projeto>.supabase.co/functions/v1/notify`. Publicada com `verify_jwt = false`, porque quem autentica é o token `fin_...` de cada celular.
+- Site: `deploy/oracle/deploy.sh` gera o build e publica num servidor com Dokploy + Traefik, como um serviço `nginx:alpine` de 32 MB, com HTTPS automático (Let's Encrypt). Uso: `SSH_KEY=caminho/da/chave deploy/oracle/deploy.sh`. Para um domínio próprio, aponte o DNS para o servidor e rode com `HOST=financas.seudominio.com.br`.
+- Nessa hospedagem não há as funções `/api` da Vercel: as cotações da carteira e o painel de mercado só funcionam onde elas rodam.
+
 ## Configuração (tudo no plano grátis)
 
 1. **Banco**: no projeto da Vercel, vá em *Storage → Create Database → Neon (Postgres)* e conecte ao projeto. A Vercel cria a variável `DATABASE_URL` sozinha. Supabase também funciona; nesse caso use a URL do *connection pooler*.
