@@ -109,7 +109,8 @@ async function removeCategory(c: Category) {
 const tokenLabel = ref('')
 const tokenAccount = ref('')
 const freshToken = ref<string | null>(null)
-const endpoint = `${origin}/api/finance/notify`
+// Edge Function do Supabase: funciona em qualquer hospedagem do site (sem depender da Vercel)
+const endpoint = `${(import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '')}/functions/v1/notify`
 async function createToken() {
   freshToken.value = await fin.createToken(
     tokenLabel.value.trim() || t('fin.set.phone'),
