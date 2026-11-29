@@ -31,3 +31,11 @@ coverage
 
 test-results/
 playwright-report/
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.jks
+*.keystore

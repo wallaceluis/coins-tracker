@@ -1,3 +1,7 @@
+import fin from './finance/es'
+import finV2 from './finance/v2/es'
+import { deepMerge } from './merge'
+
 export default {
   title: 'Market Tracker',
   subtitle: 'Cripto y bolsa',
@@ -98,6 +102,7 @@ export default {
   removeTicker: 'Quitar {ticker}',
   tickerNotFound: '{ticker} no se encontró en la B3.',
   tickerLimit: 'Ya agregaste el máximo de {max} acciones.',
+  fin: deepMerge(fin, finV2),
   myPortfolio: 'Mi cartera',
   pfSubtitle: 'Precio medio, resultado y peso de cada activo, en reales',
   pfSummary: 'Resumen de la cartera',

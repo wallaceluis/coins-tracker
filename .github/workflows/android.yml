@@ -1,0 +1,70 @@
+# Compila o APK Android (android/) e publica para baixar no celular.
+# - Em todo push que mexe em android/: roda os testes e gera o APK como artefato do workflow.
+# - Na branch main, na branch do PR #7 (até ele entrar na main) ou rodando à mão: também
+#   atualiza a release "android-latest" com o .apk, num link fixo para instalar/atualizar.
+name: Android APK
+
+on:
+  push:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write # para publicar a release com o APK
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # O runner já tem o Android SDK; o Gradle vem pronto daqui (sem wrapper no repositório)
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      # Chave de assinatura fixa (secrets do repositório). Sem ela, assina com a chave de debug.
+      - name: Chave de assinatura
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sem ANDROID_KEYSTORE_BASE64: APK assinado com chave de debug (atualizar pode exigir desinstalar antes)."
+          fi
+
+      - name: Testes e build
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle --no-daemon testDebugUnitTest assembleRelease
+
+      - name: Renomear APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk financas.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: financas-apk
+          path: financas.apk
+
+      - name: Publicar release android-latest
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/shared-finance-app-629e7f' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-latest --yes --cleanup-tag || true
+          gh release create android-latest financas.apk \
+            --title "Finanças para Android (build ${{ github.run_number }})" \
+            --notes "Baixe financas.apk no celular e instale. Veja o passo a passo no README (seção Android)." \
+            --target "${{ github.sha }}" --prerelease

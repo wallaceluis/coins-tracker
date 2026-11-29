@@ -1,0 +1,25 @@
+# Rotas do Traefik (o mesmo do Dokploy) para o site de Finanças.
+# Vai para /etc/dokploy/traefik/dynamic/financas-web.yml; o Traefik lê sozinho, sem reiniciar.
+# __HOST__ é trocado pelo endereço no deploy (ex.: financas-167-126-13-247.sslip.io).
+http:
+  routers:
+    financas-web-router:
+      rule: Host(`__HOST__`)
+      service: financas-web-service
+      middlewares:
+        - redirect-to-https
+      entryPoints:
+        - web
+    financas-web-router-websecure:
+      rule: Host(`__HOST__`)
+      service: financas-web-service
+      entryPoints:
+        - websecure
+      tls:
+        certResolver: letsencrypt
+  services:
+    financas-web-service:
+      loadBalancer:
+        servers:
+          - url: http://financas-web:80
+        passHostHeader: true

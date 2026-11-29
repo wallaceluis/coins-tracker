@@ -8,7 +8,9 @@ import {
   BellAlertIcon,
   BriefcaseIcon,
   ExclamationTriangleIcon,
+  WalletIcon,
 } from '@heroicons/vue/24/outline'
+import { financeEnabled } from '@/finance/supabase'
 import { useMarket } from '@/composables/useMarket'
 import { MAX_EXTRA_TICKERS, useStocks } from '@/composables/useStocks'
 import { useCryptoHistory } from '@/composables/useCryptoHistory'
@@ -169,6 +171,13 @@ watch(selectedId, () => {
             class="inline-flex items-center gap-1.5 text-sm text-muted hover:text-[var(--text)]"
           >
             <BellAlertIcon class="w-4 h-4" /> {{ t('myAlerts') }}
+          </RouterLink>
+          <RouterLink
+            v-if="financeEnabled"
+            to="/financas"
+            class="inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline"
+          >
+            <WalletIcon class="w-4 h-4" /> {{ t('fin.title') }}
           </RouterLink>
         </div>
       </div>
