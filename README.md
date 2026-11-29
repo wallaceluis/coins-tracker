@@ -85,6 +85,24 @@ Em `/financas`, cada pessoa entra com e-mail e senha (Supabase Auth) e organiza 
 3. Em *Authentication → URL Configuration*, coloque a URL do app em **Site URL** e em **Redirect URLs** (para os links de confirmação e de nova senha).
 4. Na Vercel, defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (a chave publicável pode ir para o navegador). A função `/api/finance/notify` usa as mesmas variáveis.
 
+**App Android (APK) que lê as notificações sozinho**
+
+Um site (nem o PWA instalado) não consegue ler as notificações de outros apps, nem no Android nem no iPhone. Para isso existe o app nativo em `android/` (Kotlin, sem bibliotecas extras), instalado fora da Play Store, sem conta de desenvolvedor:
+
+- Abre o próprio app de Finanças (o PWA) e tem um leitor de notificações (`NotificationListenerService`).
+- Só envia notificações dos apps escolhidos (bancos, cartões, Mensagens para SMS) e que falam de valor em R$. Elas vão para a Edge Function `notify`, que lê o valor e o estabelecimento e cria o lançamento para revisar. Sem internet, guarda e reenvia depois.
+- O GitHub Actions (`.github/workflows/android.yml`) compila, roda os testes e publica o APK na release `android-latest`.
+
+Instalar no celular:
+
+1. No Android, baixe `financas.apk` em <https://github.com/wallaceluis/coins-tracker/releases/download/android-latest/financas.apk> (ou pelo link em Ajustes dentro do app web).
+2. Abra o arquivo e permita "instalar apps desconhecidos" para o navegador quando o Android pedir.
+3. Abra o Finanças, entre na sua conta e vá em **Ajustes → Gastos pelas notificações → Ativar neste celular**. O token vai sozinho para o app e abre a tela de captura.
+4. Toque em **Permitir acesso**, ligue o Finanças na lista de acesso às notificações e confira os bancos marcados. Use **Enviar notificação de teste** para conferir.
+5. Em Xiaomi, Samsung e Motorola, deixe o Finanças como "Sem restrições" em Bateria para o sistema não fechar o leitor.
+
+Assinatura: para as atualizações instalarem por cima, todos os APKs precisam da mesma chave. Ela fica nos secrets do repositório `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`. Sem eles, o APK sai com a chave de debug do runner.
+
 **Publicação sem Vercel (servidor próprio)**
 
 - Captura de notificações: Edge Function do Supabase `notify` (`supabase/functions/notify`), em `https://<projeto>.supabase.co/functions/v1/notify`. Publicada com `verify_jwt = false`, porque quem autentica é o token `fin_...` de cada celular.
